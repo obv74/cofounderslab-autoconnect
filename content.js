@@ -30,6 +30,27 @@
     throw new Stopped('The page did not load');
   }
 
+  // ---- the site's hourly limit message ----
+  // "You can send up to 50 connection requests an hour. Please try again later."
+  // It is shown only for a few seconds, so watch for it instead of looking now and then.
+  const LIMIT = /up to \d+ connection requests?|connection requests? (?:an|per) hour/i;
+  let limitSeen = false;
+  function saysLimit(node) {
+    if (!LIMIT.test(node.textContent)) return false;
+    // The site's own scripts can contain the same words. Count only text on the page.
+    if (node.nodeType === Node.TEXT_NODE) return !node.parentElement?.closest('script, style, textarea');
+    const copy = document.createElement('div');
+    copy.append(node.cloneNode(true));
+    copy.querySelectorAll('script, style, textarea').forEach((el) => el.remove());
+    return LIMIT.test(copy.textContent);
+  }
+  new MutationObserver((changes) => {
+    for (const { type, target, addedNodes } of changes) {
+      const fresh = type === 'characterData' ? [target] : [...addedNodes];
+      if (fresh.some(saysLimit)) limitSeen = true;
+    }
+  }).observe(document.documentElement, { childList: true, characterData: true, subtree: true });
+
   // ---- small status box on the page ----
   let box;
   function show(text, running = true) {
@@ -155,7 +176,7 @@
     const at = new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     for (;;) {
       const minutes = Math.max(1, Math.ceil((until - Date.now()) / 60000));
-      await status(`On a break until ${at} (${minutes} min left)`);
+      await status(`Hourly limit reached. Continuing at ${at} (${minutes} min left)`);
       await sleep(1000);
     }
   }
@@ -167,9 +188,16 @@
     await status(`Inviting ${name}…`);
     card.li.scrollIntoView({ block: 'center' });
     await sleep(700);
+    limitSeen = false;
     card.connect.click();
 
-    const popup = await waitFor(invitePopup, 10000);
+    // Reloading afterwards is the safe way to drop an open popup.
+    const takeLimit = async (attempted) => {
+      await ask('limited', { id, name, attempted });
+      return leaveTo();
+    };
+    const popup = await waitFor(() => limitSeen || invitePopup(), 10000);
+    if (limitSeen) return takeLimit(false);
     if (!popup) {
       const notice = siteNotice();
       await ask('failed', { id, name, reason: notice || 'the message popup did not open' });
@@ -194,9 +222,13 @@
     ready.send.click();
 
     const done = await waitFor(() => {
+      if (limitSeen) return true;
       const now = cards().find((c) => c.id === id);
       return !invitePopup() && now && !now.connect && now.buttons.length >= 2;
     }, 15000);
+    // The card can turn to "Pending" just before the site refuses, so allow a moment.
+    if (done && !limitSeen) await sleep(2000);
+    if (limitSeen) return takeLimit(true);
     if (done) {
       await ask('sent', { id, name });
       return;
@@ -262,10 +294,11 @@
         else await leaveTo(hello.resumeUrl);
       }
     } catch (e) {
-      if (!(e instanceof Stopped)) {
+      const reloaded = !chrome.runtime?.id;
+      if (!reloaded && !(e instanceof Stopped)) {
         await chrome.runtime.sendMessage({ type: 'finish', reason: `Stopped by an error: ${e.message}` }).catch(() => {});
       }
-      show(e.message, false);
+      show(reloaded ? 'Stopped: the extension was reloaded' : e.message, false);
       // An open invite popup is only safe to drop by reloading.
       if (invitePopup()) location.reload();
     }

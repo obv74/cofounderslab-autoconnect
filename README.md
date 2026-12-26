@@ -21,9 +21,9 @@ Keep the CoFoundersLab tab visible while it runs. Chrome slows down hidden tabs.
 
 If you start it from any other tab, it opens a new one and continues from the last search page it worked on.
 
-## Batches
+## Hourly limit
 
-By default it sends 50 invites, takes a 70 minute break, and repeats until you stop it. Change both numbers in Settings. Leave the tab open and the computer awake. Clicking **Start** always begins a new batch, even if you stopped during a break.
+CoFoundersLab allows 50 connection requests an hour. When its limit message appears, the bot waits 70 minutes, reloads the page, tries the same person again and carries on. It repeats this until you stop it. Change the wait in Settings. Leave the tab open and the computer awake.
 
 ## When it stops
 
@@ -37,4 +37,4 @@ By default it sends 50 invites, takes a 70 minute break, and repeats until you s
 - CoFoundersLab's Terms of Use forbid automated access and unsolicited promotion. Using this can get your account restricted.
 - The password is saved unencrypted in your Chrome profile on this computer.
 - Do not use **Cancel** in the site's invite popup: it sends the invitation. Reload the page instead.
-- After changing any file here, click the reload icon on the extension's card in `chrome://extensions`.
+- After changing any file here, click the reload icon on the extension's card in `chrome://extensions`. The version next to the title in the popup shows which one is running.

@@ -1,16 +1,17 @@
 const $ = (id) => document.getElementById(id);
 const TEXT = ['email', 'password', 'message'];
-const NUMBERS = ['dailyLimit', 'batchSize', 'batchBreak', 'minDelay', 'maxDelay'];
+const NUMBERS = ['dailyLimit', 'limitBreak', 'minDelay', 'maxDelay'];
 const DEFAULTS = {
   email: '',
   password: '',
   message: "Hi {firstName}, I came across your profile and I'd like to connect.",
   dailyLimit: null,
-  batchSize: 50,
-  batchBreak: 70,
+  limitBreak: 70,
   minDelay: 30,
   maxDelay: 90,
 };
+
+$('version').textContent = `v${chrome.runtime.getManifest().version}`;
 
 function showExample() {
   $('example').textContent = $('message').value
@@ -49,9 +50,7 @@ $('form').addEventListener('submit', async (event) => {
   settings.email = settings.email.trim();
   settings.message = settings.message.trim();
   for (const key of NUMBERS) settings[key] = Number($(key).value);
-  // Empty means no daily limit, or no breaks.
-  settings.dailyLimit ||= null;
-  settings.batchSize ||= null;
+  settings.dailyLimit ||= null; // empty means no limit
   if (!settings.message) {
     $('saved').textContent = 'Write a message first.';
     return;

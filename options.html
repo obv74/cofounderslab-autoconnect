@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Auto Connect settings</title><link rel="stylesheet" href="ui.css"></head>
 <body>
 <form id="form" class="options">
-  <h1>Auto Connect settings</h1>
+  <h1>Auto Connect settings <span id="version" class="tag"></span></h1>
 
   <h2>Login</h2>
   <p class="muted">Used only when CoFoundersLab shows its login page. Saved unencrypted in this Chrome profile, on this computer only. Leave both empty to log in yourself.</p>
@@ -19,17 +19,15 @@
   <p id="example" class="preview" aria-label="Example"></p>
 
   <h2>Pace</h2>
-  <div class="row">
-    <div class="grow"><label for="batchSize">Invites before a break</label><input id="batchSize" type="number" min="1" step="1" aria-describedby="batchHelp"></div>
-    <div class="grow"><label for="batchBreak">Break length, minutes</label><input id="batchBreak" type="number" min="1" max="1440" step="1" required></div>
-  </div>
-  <p id="batchHelp" class="muted">Repeats until you stop it. Leave the first box empty for no breaks.</p>
+  <label for="limitBreak">Wait after the hourly limit message, minutes</label>
+  <input id="limitBreak" type="number" min="1" max="1440" step="1" required aria-describedby="breakHelp">
+  <p id="breakHelp" class="muted">Starts when CoFoundersLab says you have sent too many requests this hour. Then it continues by itself.</p>
   <label for="dailyLimit">Most invites per day</label>
   <input id="dailyLimit" type="number" min="1" step="1" aria-describedby="limitHelp">
   <p id="limitHelp" class="muted">Any number you like. Leave empty for no limit.</p>
   <div class="row">
-    <div class="grow"><label for="minDelay">Shortest wait, seconds</label><input id="minDelay" type="number" min="10" max="3600" required></div>
-    <div class="grow"><label for="maxDelay">Longest wait, seconds</label><input id="maxDelay" type="number" min="10" max="3600" required></div>
+    <div class="grow"><label for="minDelay">Shortest wait between invites, seconds</label><input id="minDelay" type="number" min="10" max="3600" required></div>
+    <div class="grow"><label for="maxDelay">Longest wait between invites, seconds</label><input id="maxDelay" type="number" min="10" max="3600" required></div>
   </div>
 
   <div class="actions row"><button class="primary" type="submit">Save settings</button><p id="saved" role="status"></p></div>

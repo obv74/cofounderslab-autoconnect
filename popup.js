@@ -3,6 +3,8 @@ const ask = (type, data = {}) => chrome.runtime.sendMessage({ type, ...data });
 let shownLog = '';
 let wasActive = true; // fills the page box on opening and after each run
 
+$('version').textContent = `v${chrome.runtime.getManifest().version}`;
+
 function note(text) {
   $('note').textContent = text || '';
   $('note').hidden = !text;

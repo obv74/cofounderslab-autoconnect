@@ -2,13 +2,14 @@
 const SITE = 'https://cofounderslab.com';
 const HOSTS = ['cofounderslab.com', 'www.cofounderslab.com'];
 
+const SILENT_MS = 3 * 60000; // the page normally reports far more often than this
+
 const DEFAULTS = {
   email: '',
   password: '',
   message: "Hi {firstName}, I came across your profile and I'd like to connect.",
   dailyLimit: null,
-  batchSize: 50,
-  batchBreak: 70,
+  limitBreak: 70, // minutes to wait after the site's hourly limit message
   minDelay: 30,
   maxDelay: 90,
 };
@@ -95,18 +96,27 @@ const handlers = {
       return { error: `Today's limit of ${s.settings.dailyLimit} is already reached.` };
     }
     const current = await openSearchTab();
-    const tab = current || await chrome.tabs.create({ url: 'about:blank' });
     const from = current?.url || s.resumeUrl;
     const page = Number.isInteger(msg.page) && msg.page > 0 ? msg.page : pageOf(from);
     s.resumeUrl = page === pageOf(from) ? from : withPage(from, page);
+    // A new tab's page waits for this handler to finish, because messages are handled in order.
+    const tab = current || await chrome.tabs.create({ url: s.resumeUrl });
     // Chrome must not unload the tab during a long break.
     await chrome.tabs.update(tab.id, { autoDiscardable: false });
     s.run = {
       active: true, preview: !!msg.preview, tabId: tab.id, sent: 0, failures: 0,
-      loginTries: 0, nextAt: 0, inBatch: 0, breakUntil: 0, skipped: [], status: 'Starting…',
+      loginTries: 0, nextAt: 0, breakUntil: 0, seenAt: Date.now(), revived: 0, skipped: [], status: 'Starting…',
     };
     addLog(s, msg.preview ? `Preview of page ${page} started (nothing will be sent)` : `Started from page ${page}`);
-    return { ok: true, after: () => (current?.url === s.resumeUrl ? chrome.tabs.reload(tab.id) : chrome.tabs.update(tab.id, { url: s.resumeUrl })) };
+    await chrome.alarms.create('watchdog', { periodInMinutes: 1 });
+    return {
+      ok: true,
+      after: async () => {
+        if (!current) return;
+        if (current.url === s.resumeUrl) await chrome.tabs.reload(tab.id);
+        else await chrome.tabs.update(tab.id, { url: s.resumeUrl });
+      },
+    };
   },
 
   async stop(s) {
@@ -169,13 +179,6 @@ const handlers = {
     s.contacted[msg.id] = Date.now();
     s.daily.count += 1;
     s.run.nextAt = Date.now() + (min + Math.random() * (max - min)) * 1000;
-    s.run.inBatch += 1;
-    if (s.settings.batchSize && s.run.inBatch >= s.settings.batchSize) {
-      s.run.inBatch = 0;
-      s.run.breakUntil = Date.now() + s.settings.batchBreak * 60000;
-      await chrome.alarms.create('break-over', { when: s.run.breakUntil });
-      addLog(s, `Batch of ${s.settings.batchSize} done. Break until ${clock(s.run.breakUntil)}`);
-    }
     return { ok: true };
   },
 
@@ -183,6 +186,20 @@ const handlers = {
     s.run.sent += 1;
     s.run.failures = 0;
     addLog(s, `Invited ${msg.name}`);
+    return { ok: true };
+  },
+
+  // The site refused because of its hourly limit: this person was not invited,
+  // so forget the attempt, take a break, and try them again afterwards.
+  async limited(s, msg) {
+    if (msg.attempted && s.contacted[msg.id]) {
+      delete s.contacted[msg.id];
+      s.daily.count = Math.max(0, s.daily.count - 1);
+    }
+    s.run.failures = 0;
+    s.run.breakUntil = Date.now() + s.settings.limitBreak * 60000;
+    await chrome.alarms.create('break-over', { when: s.run.breakUntil });
+    addLog(s, `CoFoundersLab's hourly limit reached. Break until ${clock(s.run.breakUntil)}, then ${msg.name} is tried again`);
     return { ok: true };
   },
 
@@ -219,6 +236,7 @@ function inOrder(job) {
 
 async function save(s) {
   if (!s.run.active || !s.run.breakUntil) await chrome.alarms.clear('break-over');
+  if (!s.run.active) await chrome.alarms.clear('watchdog');
   const { run, daily, contacted, log, resumeUrl } = s;
   await chrome.storage.local.set({ run, daily, contacted, log, resumeUrl });
   await chrome.action.setBadgeText({ text: run.active ? 'ON' : '' });
@@ -232,6 +250,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (fromPage && msg.type !== 'stop') {
       if (FROM_POPUP.has(msg.type)) return { error: 'Not allowed.' };
       if (!s.run.active || sender.tab?.id !== s.run.tabId) return { active: false };
+      s.run.seenAt = Date.now();
+      s.run.revived = 0;
     }
     const { after, ...answer } = await handlers[msg.type](s, msg, sender);
     await save(s);
@@ -250,13 +270,29 @@ chrome.tabs.onRemoved.addListener((tabId) => inOrder(async () => {
 }));
 
 // After a break, reload so the page and the login are fresh, then carry on.
-chrome.alarms.onAlarm.addListener(() => inOrder(async () => {
-  const s = await load();
+async function endBreak(s) {
   if (!s.run.active || !s.run.breakUntil || Date.now() < s.run.breakUntil - 1000) return;
   s.run.breakUntil = 0;
   addLog(s, 'Break over, continuing');
   await save(s);
   await chrome.tabs.update(s.run.tabId, { url: s.resumeUrl });
+}
+
+// If the page goes silent (failed to load, internet dropped), load it again.
+async function revive(s) {
+  if (!s.run.active || Date.now() - s.run.seenAt < SILENT_MS) return;
+  s.run.revived += 1;
+  s.run.seenAt = Date.now();
+  if (s.run.revived > 10) stop(s, 'Stopped: CoFoundersLab could not be loaded');
+  else addLog(s, 'The page stopped responding, loading it again');
+  await save(s);
+  if (s.run.active) await chrome.tabs.update(s.run.tabId, { url: s.resumeUrl });
+}
+
+chrome.alarms.onAlarm.addListener(({ name }) => inOrder(async () => {
+  const s = await load();
+  if (name === 'break-over') await endBreak(s);
+  if (name === 'watchdog') await revive(s);
 }));
 
 // A run never continues by itself after the browser restarts.
@@ -266,6 +302,12 @@ chrome.runtime.onStartup.addListener(() => inOrder(async () => {
   await save(s);
 }));
 
-chrome.runtime.onInstalled.addListener(({ reason }) => {
+chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => inOrder(async () => {
   if (reason === 'install') chrome.runtime.openOptionsPage();
-});
+  const { version } = chrome.runtime.getManifest();
+  const s = await load();
+  // Reloading the extension disconnects the page script, so the run cannot go on.
+  stop(s, 'Stopped: the extension was reloaded');
+  if (reason === 'update' && previousVersion !== version) addLog(s, `Updated from v${previousVersion} to v${version}`);
+  await save(s);
+}));
