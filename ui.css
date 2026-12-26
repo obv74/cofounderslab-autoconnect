@@ -19,6 +19,7 @@ button:disabled { opacity:.45; cursor:default; }
 .row { display:flex; gap:10px; align-items:center; }
 .row > .grow { flex:1; }
 .popup { width:340px; padding:16px; display:grid; gap:12px; }
+.popup label { margin-top:0; }
 .popup ul { list-style:none; margin:0; padding:0; max-height:220px; overflow:auto; border-top:1px solid var(--line); }
 .popup li { padding:6px 0; border-bottom:1px solid var(--line); font-size:13px; overflow-wrap:anywhere; }
 .options { max-width:600px; margin:0 auto; padding:32px 20px 60px; }

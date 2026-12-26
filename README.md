@@ -14,15 +14,20 @@ Keep this folder where it is: Chrome loads the extension from it.
 
 1. Optional: open <https://cofounderslab.com/search> and set filters. The bot starts from that tab and keeps them.
 2. Click the extension icon, then **Preview** to list who would be invited on this page. Nothing is sent.
-3. Click **Start**. Stop it from the icon or from the box at the bottom left of the page.
+3. Set **Start from page** if you want a different page. It is filled in with the page you are on, or the last one the bot worked on.
+4. Click **Start**. Stop it from the icon or from the box at the bottom left of the page.
 
 Keep the CoFoundersLab tab visible while it runs. Chrome slows down hidden tabs.
 
 If you start it from any other tab, it opens a new one and continues from the last search page it worked on.
 
+## Batches
+
+By default it sends 50 invites, takes a 70 minute break, and repeats until you stop it. Change both numbers in Settings. Leave the tab open and the computer awake. Clicking **Start** always begins a new batch, even if you stopped during a break.
+
 ## When it stops
 
-- Your daily limit is reached (leave it empty in Settings for no limit), or there are no more pages.
+- Your daily limit is reached, if you set one in Settings, or there are no more pages.
 - Login fails once. It does not retry, so your account is not locked.
 - Three problems happen in a row, for example when the site refuses more invites.
 - You close the tab or restart the browser.

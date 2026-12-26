@@ -6,7 +6,9 @@ const DEFAULTS = {
   email: '',
   password: '',
   message: "Hi {firstName}, I came across your profile and I'd like to connect.",
-  dailyLimit: 25,
+  dailyLimit: null,
+  batchSize: 50,
+  batchBreak: 70,
   minDelay: 30,
   maxDelay: 90,
 };
@@ -17,6 +19,7 @@ chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
 // An empty daily limit means no limit.
 const limitReached = (s) => !!s.settings.dailyLimit && s.daily.count >= s.settings.dailyLimit;
 
+const clock = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const today = () => new Date().toLocaleDateString('en-CA');
 
 async function load() {
@@ -46,6 +49,24 @@ function urlOf(value) {
   try { return new URL(value); } catch { return null; }
 }
 
+// Works on the text so the site's own filter parameters stay exactly as they are.
+function pageOf(url) {
+  return Number(/[?&]page=(\d+)/.exec(url)?.[1]) || 1;
+}
+
+function withPage(url, page) {
+  const u = new URL(url);
+  const rest = u.search.slice(1).split('&').filter((part) => part && !part.startsWith('page='));
+  u.search = [...rest, `page=${page}`].join('&');
+  return u.href;
+}
+
+// The search tab the user is looking at, if any, so their filters are kept.
+async function openSearchTab() {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  return isSearch(tab?.url) ? tab : null;
+}
+
 function isSearch(value) {
   const u = urlOf(value);
   return !!u && u.protocol === 'https:' && HOSTS.includes(u.hostname) && u.pathname === '/search';
@@ -55,8 +76,10 @@ const handlers = {
   // ---- from the popup ----
   async state(s) {
     const { settings, run, daily, log } = s;
+    const url = run.active ? s.resumeUrl : (await openSearchTab())?.url || s.resumeUrl;
     return {
       run,
+      page: pageOf(url),
       sentToday: daily.count,
       dailyLimit: settings.dailyLimit,
       hasLogin: !!(settings.email && settings.password),
@@ -71,21 +94,19 @@ const handlers = {
     if (!msg.preview && limitReached(s)) {
       return { error: `Today's limit of ${s.settings.dailyLimit} is already reached.` };
     }
-    // Use the search tab the user is looking at, so their filters are kept.
-    const [current] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    let tab;
-    if (isSearch(current?.url)) {
-      tab = current;
-      s.resumeUrl = current.url;
-    } else {
-      tab = await chrome.tabs.create({ url: 'about:blank' });
-    }
+    const current = await openSearchTab();
+    const tab = current || await chrome.tabs.create({ url: 'about:blank' });
+    const from = current?.url || s.resumeUrl;
+    const page = Number.isInteger(msg.page) && msg.page > 0 ? msg.page : pageOf(from);
+    s.resumeUrl = page === pageOf(from) ? from : withPage(from, page);
+    // Chrome must not unload the tab during a long break.
+    await chrome.tabs.update(tab.id, { autoDiscardable: false });
     s.run = {
       active: true, preview: !!msg.preview, tabId: tab.id, sent: 0, failures: 0,
-      loginTries: 0, nextAt: 0, skipped: [], status: 'Starting…',
+      loginTries: 0, nextAt: 0, inBatch: 0, breakUntil: 0, skipped: [], status: 'Starting…',
     };
-    addLog(s, msg.preview ? 'Preview started (nothing will be sent)' : 'Started');
-    return { ok: true, after: () => (tab === current ? chrome.tabs.reload(tab.id) : chrome.tabs.update(tab.id, { url: s.resumeUrl })) };
+    addLog(s, msg.preview ? `Preview of page ${page} started (nothing will be sent)` : `Started from page ${page}`);
+    return { ok: true, after: () => (current?.url === s.resumeUrl ? chrome.tabs.reload(tab.id) : chrome.tabs.update(tab.id, { url: s.resumeUrl })) };
   },
 
   async stop(s) {
@@ -134,6 +155,7 @@ const handlers = {
       stop(s, `Daily limit reached (${s.settings.dailyLimit})`);
       return {};
     }
+    if (s.run.breakUntil) return { breakUntil: s.run.breakUntil };
     const next = msg.ids.find((id) => !s.contacted[id] && !s.run.skipped.includes(id));
     return { next: next || null, waitMs: Math.max(0, s.run.nextAt - Date.now()) };
   },
@@ -147,6 +169,13 @@ const handlers = {
     s.contacted[msg.id] = Date.now();
     s.daily.count += 1;
     s.run.nextAt = Date.now() + (min + Math.random() * (max - min)) * 1000;
+    s.run.inBatch += 1;
+    if (s.settings.batchSize && s.run.inBatch >= s.settings.batchSize) {
+      s.run.inBatch = 0;
+      s.run.breakUntil = Date.now() + s.settings.batchBreak * 60000;
+      await chrome.alarms.create('break-over', { when: s.run.breakUntil });
+      addLog(s, `Batch of ${s.settings.batchSize} done. Break until ${clock(s.run.breakUntil)}`);
+    }
     return { ok: true };
   },
 
@@ -189,6 +218,7 @@ function inOrder(job) {
 }
 
 async function save(s) {
+  if (!s.run.active || !s.run.breakUntil) await chrome.alarms.clear('break-over');
   const { run, daily, contacted, log, resumeUrl } = s;
   await chrome.storage.local.set({ run, daily, contacted, log, resumeUrl });
   await chrome.action.setBadgeText({ text: run.active ? 'ON' : '' });
@@ -217,6 +247,16 @@ chrome.tabs.onRemoved.addListener((tabId) => inOrder(async () => {
     stop(s, 'Stopped: the CoFoundersLab tab was closed');
     await save(s);
   }
+}));
+
+// After a break, reload so the page and the login are fresh, then carry on.
+chrome.alarms.onAlarm.addListener(() => inOrder(async () => {
+  const s = await load();
+  if (!s.run.active || !s.run.breakUntil || Date.now() < s.run.breakUntil - 1000) return;
+  s.run.breakUntil = 0;
+  addLog(s, 'Break over, continuing');
+  await save(s);
+  await chrome.tabs.update(s.run.tabId, { url: s.resumeUrl });
 }));
 
 // A run never continues by itself after the browser restarts.

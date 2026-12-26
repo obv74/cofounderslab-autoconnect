@@ -150,6 +150,16 @@
     }
   }
 
+  // The background reloads this page when the break is over.
+  async function takeBreak(until) {
+    const at = new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    for (;;) {
+      const minutes = Math.max(1, Math.ceil((until - Date.now()) / 60000));
+      await status(`On a break until ${at} (${minutes} min left)`);
+      await sleep(1000);
+    }
+  }
+
   async function invite(id, template) {
     const card = cards().find((c) => c.id === id);
     if (!card?.connect) return;
@@ -234,6 +244,7 @@
     }
 
     const plan = await ask('plan', { ids: cards().filter((c) => c.connect).map((c) => c.id) });
+    if (plan.breakUntil) return takeBreak(plan.breakUntil);
     if (!plan.next) return nextPage();
     await countdown(plan.waitMs);
     return invite(plan.next, hello.message);

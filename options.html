@@ -19,6 +19,11 @@
   <p id="example" class="preview" aria-label="Example"></p>
 
   <h2>Pace</h2>
+  <div class="row">
+    <div class="grow"><label for="batchSize">Invites before a break</label><input id="batchSize" type="number" min="1" step="1" aria-describedby="batchHelp"></div>
+    <div class="grow"><label for="batchBreak">Break length, minutes</label><input id="batchBreak" type="number" min="1" max="1440" step="1" required></div>
+  </div>
+  <p id="batchHelp" class="muted">Repeats until you stop it. Leave the first box empty for no breaks.</p>
   <label for="dailyLimit">Most invites per day</label>
   <input id="dailyLimit" type="number" min="1" step="1" aria-describedby="limitHelp">
   <p id="limitHelp" class="muted">Any number you like. Leave empty for no limit.</p>

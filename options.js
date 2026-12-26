@@ -1,11 +1,13 @@
 const $ = (id) => document.getElementById(id);
 const TEXT = ['email', 'password', 'message'];
-const NUMBERS = ['dailyLimit', 'minDelay', 'maxDelay'];
+const NUMBERS = ['dailyLimit', 'batchSize', 'batchBreak', 'minDelay', 'maxDelay'];
 const DEFAULTS = {
   email: '',
   password: '',
   message: "Hi {firstName}, I came across your profile and I'd like to connect.",
-  dailyLimit: 25,
+  dailyLimit: null,
+  batchSize: 50,
+  batchBreak: 70,
   minDelay: 30,
   maxDelay: 90,
 };
@@ -47,7 +49,9 @@ $('form').addEventListener('submit', async (event) => {
   settings.email = settings.email.trim();
   settings.message = settings.message.trim();
   for (const key of NUMBERS) settings[key] = Number($(key).value);
-  if (!settings.dailyLimit) settings.dailyLimit = null; // empty means no limit
+  // Empty means no daily limit, or no breaks.
+  settings.dailyLimit ||= null;
+  settings.batchSize ||= null;
   if (!settings.message) {
     $('saved').textContent = 'Write a message first.';
     return;
