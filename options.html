@@ -19,8 +19,9 @@
   <p id="example" class="preview" aria-label="Example"></p>
 
   <h2>Pace</h2>
-  <label for="dailyLimit">Most invites per day (1–200)</label>
-  <input id="dailyLimit" type="number" min="1" max="200" required>
+  <label for="dailyLimit">Most invites per day</label>
+  <input id="dailyLimit" type="number" min="1" step="1" aria-describedby="limitHelp">
+  <p id="limitHelp" class="muted">Any number you like. Leave empty for no limit.</p>
   <div class="row">
     <div class="grow"><label for="minDelay">Shortest wait, seconds</label><input id="minDelay" type="number" min="10" max="3600" required></div>
     <div class="grow"><label for="maxDelay">Longest wait, seconds</label><input id="maxDelay" type="number" min="10" max="3600" required></div>

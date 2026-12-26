@@ -14,6 +14,9 @@ const DEFAULTS = {
 // Page scripts cannot read the stored password directly.
 chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
 
+// An empty daily limit means no limit.
+const limitReached = (s) => !!s.settings.dailyLimit && s.daily.count >= s.settings.dailyLimit;
+
 const today = () => new Date().toLocaleDateString('en-CA');
 
 async function load() {
@@ -65,7 +68,7 @@ const handlers = {
   async start(s, msg) {
     if (s.run.active) return { error: 'Already running.' };
     if (!s.settings.message.trim()) return { error: 'Write a message in Settings first.' };
-    if (!msg.preview && s.daily.count >= s.settings.dailyLimit) {
+    if (!msg.preview && limitReached(s)) {
       return { error: `Today's limit of ${s.settings.dailyLimit} is already reached.` };
     }
     // Use the search tab the user is looking at, so their filters are kept.
@@ -127,7 +130,7 @@ const handlers = {
 
   // Who on this page may be contacted, and how long to wait first.
   async plan(s, msg) {
-    if (!s.run.preview && s.daily.count >= s.settings.dailyLimit) {
+    if (!s.run.preview && limitReached(s)) {
       stop(s, `Daily limit reached (${s.settings.dailyLimit})`);
       return {};
     }
@@ -138,7 +141,7 @@ const handlers = {
   // Recorded just before Send is clicked, so a crash can never message someone twice.
   async sending(s, msg) {
     if (s.run.preview) return { error: 'Preview never sends.' };
-    if (s.contacted[msg.id] || s.daily.count >= s.settings.dailyLimit) return { error: 'Not allowed.' };
+    if (s.contacted[msg.id] || limitReached(s)) return { error: 'Not allowed.' };
     const min = Math.max(1, s.settings.minDelay);
     const max = Math.max(min, s.settings.maxDelay);
     s.contacted[msg.id] = Date.now();

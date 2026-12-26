@@ -47,6 +47,7 @@ $('form').addEventListener('submit', async (event) => {
   settings.email = settings.email.trim();
   settings.message = settings.message.trim();
   for (const key of NUMBERS) settings[key] = Number($(key).value);
+  if (!settings.dailyLimit) settings.dailyLimit = null; // empty means no limit
   if (!settings.message) {
     $('saved').textContent = 'Write a message first.';
     return;

@@ -11,7 +11,9 @@ async function refresh() {
   const s = await ask('state');
   if (!s?.run) return;
   $('status').textContent = s.run.status;
-  $('count').textContent = `${s.sentToday} of ${s.dailyLimit} invites sent today`;
+  $('count').textContent = s.dailyLimit
+    ? `${s.sentToday} of ${s.dailyLimit} invites sent today`
+    : `${s.sentToday} invites sent today, no daily limit`;
   $('start').hidden = $('preview').hidden = s.run.active;
   $('stop').hidden = !s.run.active;
   const key = JSON.stringify(s.log);

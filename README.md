@@ -22,7 +22,7 @@ If you start it from any other tab, it opens a new one and continues from the la
 
 ## When it stops
 
-- The daily limit is reached, or there are no more pages.
+- Your daily limit is reached (leave it empty in Settings for no limit), or there are no more pages.
 - Login fails once. It does not retry, so your account is not locked.
 - Three problems happen in a row, for example when the site refuses more invites.
 - You close the tab or restart the browser.
