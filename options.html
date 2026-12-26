@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Auto Connect settings</title><link rel="stylesheet" href="ui.css"></head>
+<body>
+<form id="form" class="options">
+  <h1>Auto Connect settings</h1>
+
+  <h2>Login</h2>
+  <p class="muted">Used only when CoFoundersLab shows its login page. Saved unencrypted in this Chrome profile, on this computer only. Leave both empty to log in yourself.</p>
+  <label for="email">Email</label>
+  <input id="email" type="email" autocomplete="off">
+  <label for="password">Password</label>
+  <div class="row"><input id="password" class="grow" type="password" autocomplete="new-password"><button id="reveal" type="button" aria-pressed="false">Show</button></div>
+
+  <h2>Message</h2>
+  <label for="message">Text sent with each invite</label>
+  <textarea id="message" required></textarea>
+  <p class="muted">{firstName} and {name} are replaced with the person's name.</p>
+  <p id="example" class="preview" aria-label="Example"></p>
+
+  <h2>Pace</h2>
+  <label for="dailyLimit">Most invites per day (1–200)</label>
+  <input id="dailyLimit" type="number" min="1" max="200" required>
+  <div class="row">
+    <div class="grow"><label for="minDelay">Shortest wait, seconds</label><input id="minDelay" type="number" min="10" max="3600" required></div>
+    <div class="grow"><label for="maxDelay">Longest wait, seconds</label><input id="maxDelay" type="number" min="10" max="3600" required></div>
+  </div>
+
+  <div class="actions row"><button class="primary" type="submit">Save settings</button><p id="saved" role="status"></p></div>
+</form>
+<script src="options.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "CoFoundersLab Auto Connect",
+  "version": "1.0.0",
+  "description": "Sends connection requests with your own message from the CoFoundersLab search page.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage"],
+  "host_permissions": ["https://cofounderslab.com/*", "https://www.cofounderslab.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://cofounderslab.com/*", "https://www.cofounderslab.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": { "default_popup": "popup.html", "default_title": "CoFoundersLab Auto Connect" },
+  "options_ui": { "page": "options.html", "open_in_tab": true }
+}

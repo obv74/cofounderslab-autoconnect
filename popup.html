@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Auto Connect</title><link rel="stylesheet" href="ui.css"></head>
+<body class="popup">
+  <div class="row"><h1 class="grow">Auto Connect</h1><button id="settings" type="button">Settings</button></div>
+  <div><p id="status" role="status"></p><p id="count" class="muted"></p></div>
+  <div class="row">
+    <button id="start" class="primary grow" type="button">Start</button>
+    <button id="preview" type="button" title="Lists who would be invited. Sends nothing.">Preview</button>
+    <button id="stop" class="danger grow" type="button" hidden>Stop</button>
+  </div>
+  <p id="note" class="error" hidden></p>
+  <ul id="log" aria-label="Recent activity"></ul>
+  <script src="popup.js"></script>
+</body>
+</html>
